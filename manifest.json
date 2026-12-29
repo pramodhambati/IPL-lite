@@ -1,0 +1,18 @@
+{
+  "name": "IPL Lite Pro",
+  "short_name": "IPL Lite",
+  "description": "Offline Imaginary IPL Manager & Live Ball-by-Ball Scorer",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1911",
+  "theme_color": "#1b5e20",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
