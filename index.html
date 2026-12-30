@@ -1057,6 +1057,15 @@ function generatePlayoffs() {
   ];
   saveState(); render();
 }
+function resetPlayoffs() {
+  sfxClick();
+  if (!confirm('Remove all playoff matches and reset the bracket?')) return;
+  const s = getSeason();
+  s.playoffs = [];
+  s.champion = null;
+  saveState();
+  render();
+}
 function advancePlayoffsIfNeeded(m) {
   const s = getSeason(); if (!s.playoffs || !s.playoffs.length) return;
   const q1 = s.playoffs.find(x=>x.stage==='Qualifier 1'), el = s.playoffs.find(x=>x.stage==='Eliminator');
