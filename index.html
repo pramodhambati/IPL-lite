@@ -614,7 +614,6 @@ function computeDetailedPlayerProfile(pid, scope = 'season') {
         if (bw.w >= 5) s.w5++; else if (bw.w >= 4) s.w4++;
         if (bw.w > s.bestW || (bw.w === s.bestW && bw.w > 0 && bw.r < s.bestR)) { s.bestW = bw.w; s.bestR = bw.r; }
       }
-      // Over-level bowling details (maidens, wides, no balls, dot balls)
       const overs = getOverLogs(inn);
       overs.forEach(o => {
         if (cleanName(o[1]).toLowerCase() === pClean) {
@@ -627,7 +626,6 @@ function computeDetailedPlayerProfile(pid, scope = 'season') {
           });
         }
       });
-      // Fielding dismissals
       if (inn.bowlId === p.teamId) {
         Object.values(inn.batStats || {}).forEach(b => {
           const how = b.how || '';
@@ -1008,7 +1006,7 @@ function applyBall(matchId, runVal, wide, nb, byes, lb, wicket, how, fielder, ne
   const pship = inn.partnerships[inn.partnerships.length - 1];
   if (pship) { pship.r += totalRun; if (legal) pship.b++; }
 
-  const bObj = { ov: ovBefore + 1, runs: runVal, totalRun, wide, nb, byes, lb, wicket, how, fielder, striker: inn.striker, nonStriker: inn.nonStriker, bowler: inn.bowler, outPlayer: wicket ? inn.striker : null };
+  const bObj = { ov: ovBefore + 1, runs: runVal, totalRun, wide, nb, byes, lb, wicket, how, fielder, striker: inn.striker, nonStriker: inn.nonStriker, bowler: inn.bowler, outPlayer: wicket ? inn.striker : null, newBat: wicket ? newBatId : null };
   inn.balls.push(bObj);
 
   if (wicket) sfxWicket(); else if (runVal === 6) sfxBoundary(true); else if (runVal === 4) sfxBoundary(false); else sfxClick();
@@ -1079,7 +1077,13 @@ function undoLastBall(matchId) {
   const bs = inn.batStats[last.striker]; if (!last.wide) bs.b--;
   if (!last.wide && !last.byes && !last.lb) { bs.r -= last.runs; if (last.runs===4) bs.f4--; if (last.runs===6) bs.f6--; }
   const bw = inn.bowlStats[last.bowler]; if (legal) bw.balls--; if (!last.byes && !last.lb) bw.r -= last.totalRun;
-  if (last.wicket) { inn.wkts--; if (last.how !== 'Run out') bw.w--; bs.out = false; bs.how = ''; inn.partnerships.pop(); }
+  if (last.wicket) {
+    const addedBat = last.newBat || (inn.striker !== last.striker && inn.striker !== last.nonStriker ? inn.striker : null);
+    if (addedBat && inn.batStats[addedBat] && inn.batStats[addedBat].b === 0 && inn.batStats[addedBat].r === 0) {
+      delete inn.batStats[addedBat];
+    }
+    inn.wkts--; if (last.how !== 'Run out') bw.w--; bs.out = false; bs.how = ''; inn.partnerships.pop();
+  }
   inn.striker = last.striker; inn.nonStriker = last.nonStriker; inn.bowler = last.bowler;
   saveState(); render();
 }
@@ -1232,7 +1236,7 @@ function render() {
 }
 
 function renderHome(el) {
-  document.getElementById('headerTitle').textContent = 'IPL Lite Pro v4';
+  document.getElementById('headerTitle').textContent = 'IPL Lite Pro v4.1';
   const s = getSeason(), done = s.matches.filter(m => m.status === 'completed').length;
   const allM = [...s.matches, ...(s.playoffs||[])];
   const nextM = allM.find(m => m.status === 'live') || allM.find(m => m.status === 'upcoming');
