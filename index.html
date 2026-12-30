@@ -826,7 +826,6 @@ function startLiveMatch() {
 function openImpactSubModal(matchId) {
   sfxClick(); const m = findMatch(matchId), inn = m.innings[m.innings.length - 1];
   if (inn.impactUsed) { alert('Impact Player already used in this innings!'); return; }
-  const t1 = m.t1, t2 = m.t2;
   openModal(`
     <h3>⚡ Impact Player Substitution</h3>
     <div class="form-group"><label>Select Team</label>
@@ -1047,9 +1046,11 @@ function setNextBowler(matchId) {
 }
 function swapStrike(matchId) { sfxClick(); const m = findMatch(matchId), inn = m.innings[m.innings.length - 1]; [inn.striker, inn.nonStriker] = [inn.nonStriker, inn.striker]; saveState(); render(); }
 
-/* Automatic Playoffs & Trophy Ceremony */
+/* Automatic Playoffs, Reset & Trophy Ceremony */
 function generatePlayoffs() {
   sfxClick(); const s = getSeason(), pt = computePointsTable(s);
+  const done = s.matches.filter(m => m.status === 'completed').length;
+  if (done < 90 && !confirm(`Only ${done}/90 league matches are completed. Start Playoffs early anyway?`)) return;
   if (pt.length < 4) return;
   s.playoffs = [
     { id: `${s.id}_q1`, num: 91, round: 19, stage: 'Qualifier 1', t1: pt[0].id, t2: pt[1].id, status: 'upcoming', resultText: '', winner: null, innings: [] },
@@ -1063,8 +1064,7 @@ function resetPlayoffs() {
   const s = getSeason();
   s.playoffs = [];
   s.champion = null;
-  saveState();
-  render();
+  saveState(); render();
 }
 function advancePlayoffsIfNeeded(m) {
   const s = getSeason(); if (!s.playoffs || !s.playoffs.length) return;
@@ -1160,7 +1160,7 @@ function render() {
 }
 
 function renderHome(el) {
-  document.getElementById('headerTitle').textContent = 'IPL Lite Pro v3';
+  document.getElementById('headerTitle').textContent = 'IPL Lite Pro v3.1';
   const s = getSeason(), done = s.matches.filter(m => m.status === 'completed').length;
   const allM = [...s.matches, ...(s.playoffs||[])];
   const nextM = allM.find(m => m.status === 'live') || allM.find(m => m.status === 'upcoming');
@@ -1229,7 +1229,7 @@ function renderPoints(el) {
       <tbody>${pt.map((r,i)=>`<tr style="${i<4?'background:#f1f8e9':''}"><td>${i+1}</td><td><span class="pill-team"><span class="dot" style="background:${getTeam(r.id).color}"></span>${r.id}</span></td><td class="num">${r.m}</td><td class="num">${r.w}</td><td class="num">${r.l}</td><td class="num"><strong>${r.pts}</strong></td><td class="num">${r.nrr>0?'+':''}${r.nrr}</td></tr>`).join('')}</tbody></table>
     </div>
     <div class="card">
-      <div class="card-title"><span>🏆 Playoffs Bracket</span>${(!s.playoffs||!s.playoffs.length)?`<button class="btn btn-primary btn-sm" onclick="generatePlayoffs()">Start Playoffs</button>`:''}</div>
+      <div class="card-title"><span>🏆 Playoffs Bracket</span>${(!s.playoffs||!s.playoffs.length)?`<button class="btn btn-primary btn-sm" onclick="generatePlayoffs()">Start Playoffs</button>`:`<button class="btn btn-danger btn-sm" onclick="resetPlayoffs()">🗑️ Reset Playoffs</button>`}</div>
       ${(s.playoffs&&s.playoffs.length) ? s.playoffs.map(pm => `
         <div class="drag-item">
           <div><strong>${pm.stage}:</strong> ${pm.t1} vs ${pm.t2}<div class="muted">${pm.resultText || 'Upcoming'}</div></div>
