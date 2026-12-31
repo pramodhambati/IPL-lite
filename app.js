@@ -1,4 +1,4 @@
-/* IPL Lite Pro v5 — Core Engine */
+/* IPL Lite Pro v5.1 — Core Engine */
 let state = null;
 let route = { page: 'home', params: {} };
 let historyStack = [];
@@ -86,7 +86,7 @@ function triggerFlash(text, cls) {
   flashTimeout = setTimeout(() => { el.classList.remove('show'); }, 1150);
 }
 
-/* Helpers & Natural Name Formatter */
+/* Helpers, Impact Tracking & Natural Name Formatter */
 function uid(p = 'id') { return p + '_' + Math.random().toString(36).slice(2, 9); }
 function cleanName(n) { return (n || '').replace(/\s*\(C\)|\s*\(wk\)|\s*\(E\)/g, '').trim(); }
 function speakName(rawName, mode = 'any') {
@@ -108,6 +108,19 @@ function getRoleInfo(name) {
   const c = cleanName(name), isCap = name.includes('(C)'), isWk = name.includes('(wk)'), isAR = AR_LIST.includes(c);
   const capType = !isCap ? null : BOWL_CAP.includes(name) ? 'Bowling Captain' : AR_CAP.includes(name) ? 'All-Rounder Captain' : 'Batting Captain';
   return { isCap, capType, isWk, isAR };
+}
+function ensureMatchImpact(m) {
+  if (!m) return;
+  if (!m.impactUsed || typeof m.impactUsed !== 'object') m.impactUsed = { [m.t1]: false, [m.t2]: false };
+  if (!Array.isArray(m.impactPlayers)) m.impactPlayers = [];
+  if (!Array.isArray(m.impactReplaced)) m.impactReplaced = [];
+}
+function isImpactPlayer(m, pid) {
+  return !!(m && Array.isArray(m.impactPlayers) && m.impactPlayers.includes(pid));
+}
+function impBadge(m, pid) {
+  if (!isImpactPlayer(m, pid)) return '';
+  return ` <span class="badge b-orange" style="font-size:9px;padding:1px 5px;vertical-align:middle;letter-spacing:0.3px">IMP</span>`;
 }
 
 /* Bowler Hat-Trick Streak Checker (works across overs, ignores wides) */
@@ -293,7 +306,7 @@ function getTeamH2H(t1, t2) {
   return { w1, w2 };
 }
 
-/* Fall of Wickets Builder (works for both live & preloaded matches) */
+/* Fall of Wickets Builder */
 function getFoWList(inn) {
   if (inn.fow && inn.fow.length) return inn.fow.map(f => `${f.w}-${f.r} (${f.name}, ${f.ov})`);
   if (inn.balls && inn.balls.length) {
@@ -347,7 +360,7 @@ function getBatterVsBowlerH2H(strikerId, bowlerId, liveInn = null) {
   return { runs, balls, outs };
 }
 
-/* Reusable Live Scoreboard HTML (used in Live Scorer modal, Strategic Timeout, Innings Break) */
+/* Reusable Live Scoreboard HTML (with IMP badges) */
 function buildLiveScorecardHTML(m, compact = false) {
   return m.innings.map((inn, idx) => {
     const ex = inn.extrasDetail || { b: 0, lb: 0, wd: inn.extras || 0, nb: 0 };
@@ -360,11 +373,11 @@ function buildLiveScorecardHTML(m, compact = false) {
         <div class="muted" style="margin-bottom:6px">Extras: <strong>${inn.extras}</strong> (${ex.b} B, ${ex.lb} LB, ${ex.wd} WD, ${ex.nb} NB)${activePship && idx === m.innings.length - 1 ? ` · 🤝 Stand: <strong>${activePship.r} (${activePship.b})</strong>` : ''}</div>
         <div class="table-scroll">
           <table><thead><tr><th>Batsman</th><th class="num">R</th><th class="num">B</th><th class="num">4s</th><th class="num">6s</th><th class="num">SR</th></tr></thead>
-          <tbody>${Object.entries(inn.batStats || {}).map(([pid, b]) => `<tr><td style="cursor:pointer" onclick="sfxClick();closeModal();navigate('playerProfile',{playerId:'${pid}'})"><strong>${getPlayer(pid).name}${!b.out && (pid === inn.striker || pid === inn.nonStriker) ? '*' : ''}</strong><div class="muted" style="font-size:10px">${b.how || 'not out'}</div></td><td class="num"><strong>${b.r}</strong></td><td class="num">${b.b}</td><td class="num">${b.f4}</td><td class="num">${b.f6}</td><td class="num">${b.b ? (b.r * 100 / b.b).toFixed(1) : '0.0'}</td></tr>`).join('')}</tbody></table>
+          <tbody>${Object.entries(inn.batStats || {}).map(([pid, b]) => `<tr><td style="cursor:pointer" onclick="sfxClick();closeModal();navigate('playerProfile',{playerId:'${pid}'})"><strong>${getPlayer(pid).name}${!b.out && (pid === inn.striker || pid === inn.nonStriker) ? '*' : ''}</strong>${impBadge(m, pid)}<div class="muted" style="font-size:10px">${b.how || 'not out'}</div></td><td class="num"><strong>${b.r}</strong></td><td class="num">${b.b}</td><td class="num">${b.f4}</td><td class="num">${b.f6}</td><td class="num">${b.b ? (b.r * 100 / b.b).toFixed(1) : '0.0'}</td></tr>`).join('')}</tbody></table>
         </div>
         ${activeBowlers.length ? `<div class="table-scroll" style="margin-top:8px">
           <table><thead><tr><th>Bowler</th><th class="num">O</th><th class="num">R</th><th class="num">W</th><th class="num">ER</th></tr></thead>
-          <tbody>${activeBowlers.map(([pid, bw]) => `<tr><td style="cursor:pointer" onclick="sfxClick();closeModal();navigate('playerProfile',{playerId:'${pid}'})">${getPlayer(pid).name}</td><td class="num">${fmtOv(bw.balls)}</td><td class="num">${bw.r}</td><td class="num"><strong>${bw.w}</strong></td><td class="num">${bw.balls ? (bw.r / (bw.balls / 6)).toFixed(2) : '0.00'}</td></tr>`).join('')}</tbody></table>
+          <tbody>${activeBowlers.map(([pid, bw]) => `<tr><td style="cursor:pointer" onclick="sfxClick();closeModal();navigate('playerProfile',{playerId:'${pid}'})">${getPlayer(pid).name}${impBadge(m, pid)}</td><td class="num">${fmtOv(bw.balls)}</td><td class="num">${bw.r}</td><td class="num"><strong>${bw.w}</strong></td><td class="num">${bw.balls ? (bw.r / (bw.balls / 6)).toFixed(2) : '0.00'}</td></tr>`).join('')}</tbody></table>
         </div>` : ''}
         ${fow.length ? `<div class="fow-strip"><strong>Fall of Wickets:</strong> ${fow.join(', ')}</div>` : ''}
       </div>`;
@@ -456,6 +469,8 @@ function computeDetailedPlayerProfile(pid, scope = 'season') {
   getAllMatches(scope).filter(m => m.status === 'completed').forEach(m => {
     let inMatch = false;
     if (m.playingXI && ((m.playingXI[m.t1] || []).includes(pid) || (m.playingXI[m.t2] || []).includes(pid))) inMatch = true;
+    if (Array.isArray(m.impactPlayers) && m.impactPlayers.includes(pid)) inMatch = true;
+    if (Array.isArray(m.impactReplaced) && m.impactReplaced.includes(pid)) inMatch = true;
     const impacts = computeMatchImpact(m);
     if (impacts[0] && impacts[0].id === pid) s.mom++;
     const myImp = impacts.find(x => x.id === pid);
@@ -736,6 +751,9 @@ function startLiveMatch() {
   const batId = ts.batFirst, bowlId = batId === m.t1 ? m.t2 : m.t1;
   const openBowler = document.getElementById('openBowlerSel').value;
   m.playingXI = ts.xi; m.bench = ts.bench; m.status = 'live'; m.superOver = null;
+  m.impactUsed = { [m.t1]: false, [m.t2]: false };
+  m.impactPlayers = [];
+  m.impactReplaced = [];
   const batXI = m.playingXI[batId];
   m.innings = [{
     batId, bowlId, runs: 0, wkts: 0, legalBalls: 0, extras: 0, extrasDetail: { b: 0, lb: 0, wd: 0, nb: 0 }, ppRuns: 0, deathRuns: 0,
@@ -743,19 +761,27 @@ function startLiveMatch() {
     batStats: { [batXI[0]]: { r: 0, b: 0, f4: 0, f6: 0, out: false, how: '' }, [batXI[1]]: { r: 0, b: 0, f4: 0, f6: 0, out: false, how: '' } },
     bowlStats: {}, balls: [], fow: [],
     commentary: [`🏏 Match #${m.num} is underway! ${getTeam(batId).name} open with ${speakName(getPlayer(batXI[0]).name, 'full')} & ${speakName(getPlayer(batXI[1]).name, 'full')}.`],
-    partnerships: [{ b1: batXI[0], b2: batXI[1], r: 0, b: 0 }], impactUsed: false, to1Done: false, to2Done: false
+    partnerships: [{ b1: batXI[0], b2: batXI[1], r: 0, b: 0 }], to1Done: false, to2Done: false
   }];
   closeModal(); saveState(); navigate('scorer', { matchId: m.id });
 }
 
-/* Live Impact Sub & Retired Hurt / Swap Batter Mid-Innings */
+/* v5.1 Impact Player Sub (1 per team per match + IMP badge) */
 function openImpactSubModal(matchId) {
   sfxClick(); const m = findMatch(matchId), inn = m.innings[m.innings.length - 1];
-  if (inn.impactUsed) { alert('Impact Player already used in this innings!'); return; }
+  ensureMatchImpact(m);
+  const batUsed = !!m.impactUsed[inn.batId];
+  const bowlUsed = !!m.impactUsed[inn.bowlId];
+  if (batUsed && bowlUsed) { alert('Both teams have already used their Impact Player in this match!'); return; }
+  const defaultTeam = !batUsed ? inn.batId : inn.bowlId;
   openModal(`
     <h3>⚡ Impact Player Substitution</h3>
+    <div class="muted" style="margin-bottom:8px">1 Impact Sub per team per match · ${inn.batId}: <strong>${batUsed ? 'Used ✓' : 'Available'}</strong> · ${inn.bowlId}: <strong>${bowlUsed ? 'Used ✓' : 'Available'}</strong></div>
     <div class="form-group"><label>Select Team</label>
-      <select id="impTeam" onchange="refreshImpactLists('${matchId}')"><option value="${inn.batId}">${inn.batId} (Batting)</option><option value="${inn.bowlId}">${inn.bowlId} (Bowling)</option></select>
+      <select id="impTeam" onchange="refreshImpactLists('${matchId}')">
+        <option value="${inn.batId}" ${batUsed ? 'disabled' : ''} ${defaultTeam === inn.batId ? 'selected' : ''}>${inn.batId} (Batting)${batUsed ? ' — Used' : ''}</option>
+        <option value="${inn.bowlId}" ${bowlUsed ? 'disabled' : ''} ${defaultTeam === inn.bowlId ? 'selected' : ''}>${inn.bowlId} (Bowling)${bowlUsed ? ' — Used' : ''}</option>
+      </select>
     </div>
     <div class="form-group"><label>Player Coming IN (from Bench)</label><select id="impIn"></select></div>
     <div class="form-group"><label>Player Going OUT (from XI)</label><select id="impOut"></select></div>
@@ -764,27 +790,49 @@ function openImpactSubModal(matchId) {
   refreshImpactLists(matchId);
 }
 function refreshImpactLists(matchId) {
-  const m = findMatch(matchId), tid = document.getElementById('impTeam').value;
+  const m = findMatch(matchId), inn = m.innings[m.innings.length - 1], tid = document.getElementById('impTeam').value;
+  ensureMatchImpact(m);
   const xi = (m.playingXI && m.playingXI[tid]) || state.players.filter(p => p.teamId === tid && !p.archived).slice(0, 11).map(p => p.id);
-  const bench = (m.bench && m.bench[tid]) || state.players.filter(p => p.teamId === tid && !p.archived).slice(11).map(p => p.id);
+  const benchRaw = (m.bench && m.bench[tid]) || state.players.filter(p => p.teamId === tid && !p.archived).slice(11).map(p => p.id);
+  const bench = benchRaw.filter(id => !m.impactReplaced.includes(id));
+  const midOver = inn.legalBalls % 6 !== 0;
+
   document.getElementById('impIn').innerHTML = bench.map(id => `<option value="${id}">${getPlayer(id).name}</option>`).join('') || '<option value="">No bench players</option>';
-  document.getElementById('impOut').innerHTML = xi.map(id => `<option value="${id}">${getPlayer(id).name}</option>`).join('');
+  let firstOut = null;
+  document.getElementById('impOut').innerHTML = xi.map(id => {
+    const isAtCrease = tid === inn.batId && (id === inn.striker || id === inn.nonStriker);
+    const isMidOverBowler = tid === inn.bowlId && midOver && id === inn.bowler;
+    const locked = isAtCrease || isMidOverBowler;
+    if (!locked && !firstOut) firstOut = id;
+    const tag = isAtCrease ? ' (Batting now)' : isMidOverBowler ? ' (Mid-over)' : '';
+    return `<option value="${id}" ${locked ? 'disabled' : ''} ${id === firstOut ? 'selected' : ''}>${getPlayer(id).name}${tag}</option>`;
+  }).join('');
 }
 function confirmImpactSub(matchId) {
   const m = findMatch(matchId), inn = m.innings[m.innings.length - 1];
+  ensureMatchImpact(m);
   const tid = document.getElementById('impTeam').value, inId = document.getElementById('impIn').value, outId = document.getElementById('impOut').value;
   if (!inId || !outId) { closeModal(); return; }
+  if (m.impactUsed[tid]) { alert(`${tid} has already used its Impact Player in this match!`); closeModal(); return; }
   if (!m.playingXI) m.playingXI = {}; if (!m.bench) m.bench = {};
   if (!m.playingXI[tid]) m.playingXI[tid] = state.players.filter(p => p.teamId === tid && !p.archived).slice(0, 11).map(p => p.id);
   if (!m.bench[tid]) m.bench[tid] = state.players.filter(p => p.teamId === tid && !p.archived).slice(11).map(p => p.id);
-  m.playingXI[tid] = m.playingXI[tid].filter(x => x !== outId); m.playingXI[tid].push(inId);
-  m.bench[tid] = m.bench[tid].filter(x => x !== inId); m.bench[tid].push(outId);
-  inn.impactUsed = true;
+
+  m.playingXI[tid] = m.playingXI[tid].filter(x => x !== outId);
+  m.playingXI[tid].push(inId);
+  m.bench[tid] = m.bench[tid].filter(x => x !== inId);
+  m.impactUsed[tid] = true;
+  if (!m.impactPlayers.includes(inId)) m.impactPlayers.push(inId);
+  if (!m.impactReplaced.includes(outId)) m.impactReplaced.push(outId);
+
   const line = `⚡ IMPACT SUB (${tid}): ${speakName(getPlayer(inId).name, 'full')} comes IN for ${speakName(getPlayer(outId).name, 'full')}!`;
-  if (!inn.commentary) inn.commentary = []; inn.commentary.unshift(line);
+  if (!inn.commentary) inn.commentary = [];
+  inn.commentary.unshift(line);
+  triggerFlash(`⚡ IMPACT SUB<div style="font-size:14px;margin-top:4px">${speakName(getPlayer(inId).name, 'full')} (${tid})</div>`, 'f-mile');
   speakText(line); sfxClick(); closeModal(); saveState(); render();
 }
 
+/* Retired Hurt / Swap Batter Mid-Innings */
 function openSwapBatterModal(matchId) {
   sfxClick(); const m = findMatch(matchId), inn = m.innings[m.innings.length - 1];
   const batPool = (m.playingXI && m.playingXI[inn.batId]) ? m.playingXI[inn.batId].map(id => getPlayer(id)) : state.players.filter(p => p.teamId === inn.batId && !p.archived);
@@ -796,7 +844,7 @@ function openSwapBatterModal(matchId) {
       <select id="retWho"><option value="striker">${getPlayer(inn.striker).name} (Striker)</option><option value="nonStriker">${getPlayer(inn.nonStriker).name} (Non-Striker)</option></select>
     </div>
     <div class="form-group"><label>Incoming Batter</label>
-      <select id="retIn">${avail.map(p => `<option value="${p.id}">${p.name}${inn.batStats[p.id] ? ' (Ret. Hurt)' : ''}</option>`).join('')}</select>
+      <select id="retIn">${avail.map(p => `<option value="${p.id}">${p.name}${isImpactPlayer(m, p.id) ? ' [IMP]' : ''}${inn.batStats[p.id] ? ' (Ret. Hurt)' : ''}</option>`).join('')}</select>
     </div>
     <div class="row-between"><button class="btn btn-muted" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="confirmSwapBatter('${matchId}')">Swap Batter</button></div>
   `);
@@ -848,8 +896,8 @@ function startTimerModal(matchId, mode, seconds, which = 1) {
     <div class="timer-big" id="liveTimer">${fmtT(rem)}</div>
     <div class="intel-box">
       <div class="row"><strong>Match Story So Far:</strong> ${getTeam(inn.batId).short} ${inn.runs}/${inn.wkts} (${fmtOv(inn.legalBalls)})</div>
-      ${topBat ? `<div class="row"><strong>Top Batter:</strong> ${getPlayer(topBat[0]).name} — ${topBat[1].r} (${topBat[1].b})</div>` : ''}
-      ${topBowl ? `<div class="row"><strong>Top Bowler:</strong> ${getPlayer(topBowl[0]).name} — ${topBowl[1].w}/${topBowl[1].r}</div>` : ''}
+      ${topBat ? `<div class="row"><strong>Top Batter:</strong> ${getPlayer(topBat[0]).name}${impBadge(m, topBat[0])} — ${topBat[1].r} (${topBat[1].b})</div>` : ''}
+      ${topBowl ? `<div class="row"><strong>Top Bowler:</strong> ${getPlayer(topBowl[0]).name}${impBadge(m, topBowl[0])} — ${topBowl[1].w}/${topBowl[1].r}</div>` : ''}
       ${isBreak ? `<div class="row" style="color:var(--green)"><strong>Target:</strong> ${inn.runs + 1} runs needed in 20 overs (RRR ${((inn.runs + 1) / 20).toFixed(2)})</div>` : ''}
     </div>
     <div style="font-size:11.5px;font-weight:800;color:var(--muted);margin-top:6px">📋 LIVE SCOREBOARD</div>
@@ -915,7 +963,6 @@ function applyBall(matchId, runVal, wide, nb, byes, lb, wicket, how, fielder, ne
   };
   inn.balls.push(bObj);
 
-  // Free Hit state update
   if (nb) inn.freeHit = true;
   else if (legal) inn.freeHit = false;
 
@@ -960,7 +1007,7 @@ function applyBall(matchId, runVal, wide, nb, byes, lb, wicket, how, fielder, ne
         batStats: { [bXI[0]]: { r: 0, b: 0, f4: 0, f6: 0, out: false, how: '' }, [bXI[1]]: { r: 0, b: 0, f4: 0, f6: 0, out: false, how: '' } },
         bowlStats: {}, balls: [], fow: [],
         commentary: [`🏏 2nd Innings underway! ${getTeam(bat2).short} need ${inn.runs + 1} to win.`],
-        partnerships: [{ b1: bXI[0], b2: bXI[1], r: 0, b: 0 }], impactUsed: false, to1Done: false, to2Done: false
+        partnerships: [{ b1: bXI[0], b2: bXI[1], r: 0, b: 0 }], to1Done: false, to2Done: false
       });
       saveState(); render(); startTimerModal(matchId, 'innings', 480); return;
     } else {
@@ -1046,14 +1093,14 @@ function openSuperOverSetup(matchId, innIdx) {
   const batPool = (m.playingXI && m.playingXI[batId]) ? m.playingXI[batId].map(id => getPlayer(id)) : state.players.filter(p => p.teamId === batId && !p.archived).slice(0, 11);
   const bowlPoolAll = (m.playingXI && m.playingXI[bowlId]) ? m.playingXI[bowlId].map(id => getPlayer(id)) : state.players.filter(p => p.teamId === bowlId && !p.archived).slice(0, 11);
   const bowlPool = bowlPoolAll.filter(p => isBowlerOrAR(p.name)).length ? bowlPoolAll.filter(p => isBowlerOrAR(p.name)) : bowlPoolAll;
-  const opts = batPool.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  const opts = batPool.map(p => `<option value="${p.id}">${p.name}${isImpactPlayer(m, p.id) ? ' [IMP]' : ''}</option>`).join('');
   openModal(`
     <h3>⚡ Super Over — ${innIdx === 0 ? '1st' : '2nd'} Innings</h3>
     <p class="muted" style="margin-bottom:10px"><strong>${batId}</strong> batting${innIdx === 1 ? ` · Target: <strong>${m.superOver.innings[0].runs + 1}</strong> in 6 balls` : ''}</p>
     <div class="form-group"><label>Batter 1 (Striker)</label><select id="soB1">${opts}</select></div>
-    <div class="form-group"><label>Batter 2 (Non-Striker)</label><select id="soB2">${batPool.map((p, i) => `<option value="${p.id}" ${i === 1 ? 'selected' : ''}>${p.name}</option>`).join('')}</select></div>
-    <div class="form-group"><label>Batter 3 (Backup)</label><select id="soB3">${batPool.map((p, i) => `<option value="${p.id}" ${i === 2 ? 'selected' : ''}>${p.name}</option>`).join('')}</select></div>
-    <div class="form-group"><label>Bowler (${bowlId})</label><select id="soBw">${bowlPool.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</select></div>
+    <div class="form-group"><label>Batter 2 (Non-Striker)</label><select id="soB2">${batPool.map((p, i) => `<option value="${p.id}" ${i === 1 ? 'selected' : ''}>${p.name}${isImpactPlayer(m, p.id) ? ' [IMP]' : ''}</option>`).join('')}</select></div>
+    <div class="form-group"><label>Batter 3 (Backup)</label><select id="soB3">${batPool.map((p, i) => `<option value="${p.id}" ${i === 2 ? 'selected' : ''}>${p.name}${isImpactPlayer(m, p.id) ? ' [IMP]' : ''}</option>`).join('')}</select></div>
+    <div class="form-group"><label>Bowler (${bowlId})</label><select id="soBw">${bowlPool.map(p => `<option value="${p.id}">${p.name}${isImpactPlayer(m, p.id) ? ' [IMP]' : ''}</option>`).join('')}</select></div>
     <button class="btn btn-primary" style="width:100%" onclick="startSuperOverInnings('${matchId}',${innIdx},'${batId}','${bowlId}')">🏏 Start Super Over</button>
   `);
 }
@@ -1149,8 +1196,8 @@ function openWicketModal(matchId, runVal) {
     <h3>Fall of Wicket (${getPlayer(inn.striker).name})</h3>
     ${inn.freeHit ? '<div class="free-hit-banner">⚡ FREE HIT — Only Run Out Allowed</div>' : ''}
     <div class="form-group"><label>How wicket fell?</label><select id="wkHow">${howOpts}</select></div>
-    <div class="form-group"><label>Fielder (if Catch / Stumping / Run out)</label><select id="wkFielder"><option value="">-- None --</option>${fielders.map(f => `<option value="${f.name}">${f.name}</option>`).join('')}</select></div>
-    <div class="form-group"><label>New Batsman</label><select id="wkNewBat">${avail.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</select></div>
+    <div class="form-group"><label>Fielder (if Catch / Stumping / Run out)</label><select id="wkFielder"><option value="">-- None --</option>${fielders.map(f => `<option value="${f.name}">${f.name}${isImpactPlayer(m, f.id) ? ' [IMP]' : ''}</option>`).join('')}</select></div>
+    <div class="form-group"><label>New Batsman</label><select id="wkNewBat">${avail.map(p => `<option value="${p.id}">${p.name}${isImpactPlayer(m, p.id) ? ' [IMP]' : ''}</option>`).join('')}</select></div>
     <div class="row-between"><button class="btn btn-muted" onclick="closeModal()">Cancel</button><button class="btn btn-danger" onclick="confirmWicket('${matchId}',${runVal})">Confirm Wicket</button></div>
   `);
 }
@@ -1174,9 +1221,10 @@ function openBowlerModal(matchId, isSecondInnStart = false) {
     const sameLastOver = overJustEnded && b.id === inn.bowler;
     const isDisabled = quotaDone || sameLastOver;
     if (!isDisabled && !firstEnabledId) firstEnabledId = b.id;
+    const impTag = isImpactPlayer(m, b.id) ? ' [IMP]' : '';
     const statTag = hasBowled ? ` (${fmtOv(st.balls)}-${st.r}-${st.w}${quotaDone ? ' · MAX' : ''})` : '';
     const lastTag = sameLastOver && !quotaDone ? ' (Last Over)' : '';
-    return `<option value="${b.id}" ${isDisabled ? 'disabled' : ''} ${b.id === firstEnabledId ? 'selected' : ''}>${b.name}${statTag}${lastTag}</option>`;
+    return `<option value="${b.id}" ${isDisabled ? 'disabled' : ''} ${b.id === firstEnabledId ? 'selected' : ''}>${b.name}${impTag}${statTag}${lastTag}</option>`;
   }).join('');
 
   openModal(`
@@ -1193,7 +1241,6 @@ function setNextBowler(matchId) {
   if (!sel || !sel.value) return;
   const id = sel.value;
   if (inn.bowlStats[id] && inn.bowlStats[id].balls >= 24) { alert('This bowler has finished their 4-over quota!'); return; }
-  // Clean up any 0-ball ghost entries
   Object.keys(inn.bowlStats).forEach(k => { const b = inn.bowlStats[k]; if (b.balls === 0 && b.r === 0 && b.w === 0) delete inn.bowlStats[k]; });
   inn.bowler = id;
   uiFilter.showAllBowlers = false;
@@ -1252,6 +1299,7 @@ function deleteRestartMatch(matchId) {
   if (!confirm('Delete this match result and reset it to Upcoming?')) return;
   const m = findMatch(matchId); if (!m) return;
   m.status = 'upcoming'; m.winner = null; m.resultText = ''; m.innings = []; m.superOver = null;
+  m.impactUsed = null; m.impactPlayers = []; m.impactReplaced = [];
   saveState(); render();
 }
 function autoplayMatch(matchId) {
@@ -1311,7 +1359,7 @@ function render() {
 }
 
 function renderHome(el) {
-  document.getElementById('headerTitle').textContent = 'IPL Lite Pro v5';
+  document.getElementById('headerTitle').textContent = 'IPL Lite Pro v5.1';
   const s = getSeason(), done = s.matches.filter(m => m.status === 'completed').length;
   const allM = [...s.matches, ...(s.playoffs || [])];
   const nextM = allM.find(m => m.status === 'live') || allM.find(m => m.status === 'upcoming');
@@ -1479,9 +1527,10 @@ function saveNewPlayer(teamId) {
   closeModal(); saveState(); render();
 }
 
-/* Live Scorer Renderer (Main + Super Over) */
+/* Live Scorer Renderer (Main + Super Over + IMP badges) */
 function renderScorer(el, matchId) {
   const m = findMatch(matchId);
+  ensureMatchImpact(m);
   const isSO = !!(m.superOver && m.superOver.active);
   const inn = isSO ? m.superOver.innings[m.superOver.innings.length - 1] : m.innings[m.innings.length - 1];
   document.getElementById('headerTitle').textContent = isSO ? `⚡ SUPER OVER: ${inn.batId} vs ${inn.bowlId}` : `${inn.batId} vs ${inn.bowlId}`;
@@ -1492,7 +1541,6 @@ function renderScorer(el, matchId) {
   const rrr = target && inn.legalBalls < maxBalls ? ((target - inn.runs) / ((maxBalls - inn.legalBalls) / 6)).toFixed(2) : null;
   const stB = inn.batStats[inn.striker] || { r: 0, b: 0, f4: 0, f6: 0 }, nsB = inn.batStats[inn.nonStriker] || { r: 0, b: 0, f4: 0, f6: 0 }, bwS = inn.bowlStats[inn.bowler] || { balls: 0, r: 0, w: 0 };
 
-  // Recent 18 balls across overs with | over dividers
   const recentBalls = inn.balls.slice(-18);
   let recentHtml = '';
   recentBalls.forEach((b, idx) => {
@@ -1502,7 +1550,6 @@ function renderScorer(el, matchId) {
     recentHtml += `<span class="ball ${cls}">${lbl}</span>`;
   });
 
-  // Projected Score Strip (1st Innings)
   let projHtml = '';
   if (!isSO && m.innings.length === 1 && inn.legalBalls > 0 && inn.legalBalls < 120) {
     const remOv = (120 - inn.legalBalls) / 6;
@@ -1511,7 +1558,6 @@ function renderScorer(el, matchId) {
     projHtml = `<div class="proj-strip"><span>📈 <strong>Projected:</strong> ${pCrr} (CRR)</span><span>${p10} (10/ov)</span><span>${p12} (12/ov)</span></div>`;
   }
 
-  // Milestone Proximity Alerts
   const alerts = [];
   if (!isSO) {
     if (stB.r >= 44 && stB.r < 50) alerts.push(`🔥 ${speakName(getPlayer(inn.striker).name, 'short')} is ${50 - stB.r} away from a Fifty!`);
@@ -1526,6 +1572,7 @@ function renderScorer(el, matchId) {
   const h2h = getBatterVsBowlerH2H(inn.striker, inn.bowler, isSO ? null : inn);
   const wp = !isSO ? calcWinProb(m, inn) : null;
   const m1 = getSmartBatterMood(inn.striker, stB, matchId), m2 = getSmartBatterMood(inn.nonStriker, nsB, matchId), mb = getSmartBowlerMood(inn.bowler, bwS, matchId);
+  const bothImpUsed = m.impactUsed[m.t1] && m.impactUsed[m.t2];
 
   el.innerHTML = `
     <div class="card">
@@ -1551,12 +1598,12 @@ function renderScorer(el, matchId) {
     <div class="card" style="padding:10px">
       <table><thead><tr><th>Batsman</th><th class="num">R</th><th class="num">B</th><th class="num">4s</th><th class="num">6s</th><th class="num">SR</th></tr></thead>
       <tbody>
-        <tr><td><strong>${getPlayer(inn.striker).name}*</strong></td><td class="num"><strong>${stB.r}</strong></td><td class="num">${stB.b}</td><td class="num">${stB.f4}</td><td class="num">${stB.f6}</td><td class="num">${stB.b ? (stB.r * 100 / stB.b).toFixed(1) : '0.0'}</td></tr>
-        <tr><td>${getPlayer(inn.nonStriker).name}</td><td class="num">${nsB.r}</td><td class="num">${nsB.b}</td><td class="num">${nsB.f4}</td><td class="num">${nsB.f6}</td><td class="num">${nsB.b ? (nsB.r * 100 / nsB.b).toFixed(1) : '0.0'}</td></tr>
+        <tr><td><strong>${getPlayer(inn.striker).name}*</strong>${impBadge(m, inn.striker)}</td><td class="num"><strong>${stB.r}</strong></td><td class="num">${stB.b}</td><td class="num">${stB.f4}</td><td class="num">${stB.f6}</td><td class="num">${stB.b ? (stB.r * 100 / stB.b).toFixed(1) : '0.0'}</td></tr>
+        <tr><td>${getPlayer(inn.nonStriker).name}${impBadge(m, inn.nonStriker)}</td><td class="num">${nsB.r}</td><td class="num">${nsB.b}</td><td class="num">${nsB.f4}</td><td class="num">${nsB.f6}</td><td class="num">${nsB.b ? (nsB.r * 100 / nsB.b).toFixed(1) : '0.0'}</td></tr>
       </tbody></table>
       ${pship ? `<div class="muted" style="padding:6px 4px 2px;font-weight:600">🤝 Partnership: <strong>${pship.r} (${pship.b})</strong></div>` : ''}
       <table style="margin-top:6px"><thead><tr><th>Bowler</th><th class="num">O</th><th class="num">R</th><th class="num">W</th><th class="num">ER</th></tr></thead>
-      <tbody><tr><td><strong>${getPlayer(inn.bowler).name}</strong></td><td class="num">${fmtOv(bwS.balls)}</td><td class="num">${bwS.r}</td><td class="num">${bwS.w}</td><td class="num">${bwS.balls ? (bwS.r / (bwS.balls / 6)).toFixed(2) : '0.00'}</td></tr></tbody></table>
+      <tbody><tr><td><strong>${getPlayer(inn.bowler).name}</strong>${impBadge(m, inn.bowler)}</td><td class="num">${fmtOv(bwS.balls)}</td><td class="num">${bwS.r}</td><td class="num">${bwS.w}</td><td class="num">${bwS.balls ? (bwS.r / (bwS.balls / 6)).toFixed(2) : '0.00'}</td></tr></tbody></table>
       <div class="intel-box" style="margin:8px 0 0;padding:7px 9px">🎯 <strong>Matchup:</strong> ${speakName(getPlayer(inn.striker).name, 'short')} vs ${speakName(getPlayer(inn.bowler).name, 'short')} — ${h2h.balls > 0 || h2h.outs > 0 ? `<strong>${h2h.runs} runs (${h2h.balls}b)</strong> · <strong>${h2h.outs} ${h2h.outs === 1 ? 'out' : 'outs'}</strong>` : 'First recorded battle'}</div>
     </div>
 
@@ -1576,7 +1623,7 @@ function renderScorer(el, matchId) {
           <button class="btn btn-primary btn-sm" onclick="swapStrike('${matchId}')">⇄ Swap</button>
           ${!isSO ? `<button class="btn btn-outline btn-sm" onclick="openBowlerModal('${matchId}',false)">⚾ Bowler</button>` : ''}
           ${!isSO ? `<button class="btn btn-muted btn-sm" onclick="openSwapBatterModal('${matchId}')">🔄 Batter</button>` : ''}
-          ${!isSO ? `<button class="btn btn-accent btn-sm" onclick="openImpactSubModal('${matchId}')">⚡ Impact</button>` : ''}
+          ${!isSO ? `<button class="btn ${bothImpUsed ? 'btn-muted' : 'btn-accent'} btn-sm" onclick="openImpactSubModal('${matchId}')">⚡ Impact${bothImpUsed ? ' ✓' : ''}</button>` : ''}
         </div>
         <div class="keypad">${[0, 1, 2, 3, 4, 5, 6].map(r => `<button class="key-btn" onclick="recordBall('${matchId}',${r})">${r}</button>`).join('')}<button class="key-btn" onclick="const v=prompt('Custom runs:');if(v!==null&&!isNaN(v))recordBall('${matchId}',Number(v))">…</button></div>
       </div>
@@ -1584,9 +1631,9 @@ function renderScorer(el, matchId) {
 
     ${!isSO ? `<div class="card">
       <div class="card-title">🧠 Live 3-Player Mindset Pulse</div>
-      <div class="mood-card"><div class="top"><span>🏏 ${getPlayer(inn.striker).name}</span><span class="badge ${m1.cls}">${m1.tag}</span></div><div class="msg">"${m1.txt}"</div></div>
-      <div class="mood-card"><div class="top"><span>🏃 ${getPlayer(inn.nonStriker).name}</span><span class="badge ${m2.cls}">${m2.tag}</span></div><div class="msg">"${m2.txt}"</div></div>
-      <div class="mood-card"><div class="top"><span>⚾ ${getPlayer(inn.bowler).name}</span><span class="badge ${mb.cls}">${mb.tag}</span></div><div class="msg">"${mb.txt}"</div></div>
+      <div class="mood-card"><div class="top"><span>🏏 ${getPlayer(inn.striker).name}${impBadge(m, inn.striker)}</span><span class="badge ${m1.cls}">${m1.tag}</span></div><div class="msg">"${m1.txt}"</div></div>
+      <div class="mood-card"><div class="top"><span>🏃 ${getPlayer(inn.nonStriker).name}${impBadge(m, inn.nonStriker)}</span><span class="badge ${m2.cls}">${m2.tag}</span></div><div class="msg">"${m2.txt}"</div></div>
+      <div class="mood-card"><div class="top"><span>⚾ ${getPlayer(inn.bowler).name}${impBadge(m, inn.bowler)}</span><span class="badge ${mb.cls}">${mb.tag}</span></div><div class="msg">"${mb.txt}"</div></div>
     </div>` : ''}
   `;
 }
@@ -1618,10 +1665,10 @@ function renderScorecard(el, matchId) {
 
     content = `
       <div class="card"><strong style="color:#43a047">${m.resultText || 'Match In Progress'}</strong></div>
-      ${mom ? `<div class="mom-banner"><div style="font-size:11px;opacity:0.85;font-weight:700;text-transform:uppercase">🏆 Man of the Match · Impact ${mom.pts}</div><div style="font-size:18px;font-weight:900;margin:3px 0">${mom.name} (${mom.teamId})</div><div style="font-size:12px;opacity:0.95">${mom.bat ? `${mom.bat.r}(${mom.bat.b})` : ''} ${mom.bat && mom.bowl ? '· ' : ''}${mom.bowl ? `${mom.bowl.w}/${mom.bowl.r} (${fmtOv(mom.bowl.balls)})` : ''} ${mom.catches ? `· ${mom.catches} catch` : ''} ${mom.runouts ? `· ${mom.runouts} RO` : ''}</div></div>` : ''}
+      ${mom ? `<div class="mom-banner"><div style="font-size:11px;opacity:0.85;font-weight:700;text-transform:uppercase">🏆 Man of the Match · Impact ${mom.pts}</div><div style="font-size:18px;font-weight:900;margin:3px 0">${mom.name}${impBadge(m, mom.id)} (${mom.teamId})</div><div style="font-size:12px;opacity:0.95">${mom.bat ? `${mom.bat.r}(${mom.bat.b})` : ''} ${mom.bat && mom.bowl ? '· ' : ''}${mom.bowl ? `${mom.bowl.w}/${mom.bowl.r} (${fmtOv(mom.bowl.balls)})` : ''} ${mom.catches ? `· ${mom.catches} catch` : ''} ${mom.runouts ? `· ${mom.runouts} RO` : ''}</div></div>` : ''}
       <div class="grid-2" style="margin-bottom:12px">
-        <div class="card" style="margin:0"><div class="card-title">Top 3 · ${t1Id}</div>${top1.map(p => `<div style="font-size:12px;margin-bottom:5px"><strong>${p.name}</strong><div class="muted">${p.bat ? `${p.bat.r}(${p.bat.b}) ` : ''}${p.bowl ? `${p.bowl.w}/${p.bowl.r}` : ''}</div></div>`).join('')}</div>
-        <div class="card" style="margin:0"><div class="card-title">Top 3 · ${t2Id}</div>${top2.map(p => `<div style="font-size:12px;margin-bottom:5px"><strong>${p.name}</strong><div class="muted">${p.bat ? `${p.bat.r}(${p.bat.b}) ` : ''}${p.bowl ? `${p.bowl.w}/${p.bowl.r}` : ''}</div></div>`).join('')}</div>
+        <div class="card" style="margin:0"><div class="card-title">Top 3 · ${t1Id}</div>${top1.map(p => `<div style="font-size:12px;margin-bottom:5px"><strong>${p.name}</strong>${impBadge(m, p.id)}<div class="muted">${p.bat ? `${p.bat.r}(${p.bat.b}) ` : ''}${p.bowl ? `${p.bowl.w}/${p.bowl.r}` : ''}</div></div>`).join('')}</div>
+        <div class="card" style="margin:0"><div class="card-title">Top 3 · ${t2Id}</div>${top2.map(p => `<div style="font-size:12px;margin-bottom:5px"><strong>${p.name}</strong>${impBadge(m, p.id)}<div class="muted">${p.bat ? `${p.bat.r}(${p.bat.b}) ` : ''}${p.bowl ? `${p.bowl.w}/${p.bowl.r}` : ''}</div></div>`).join('')}</div>
       </div>
       <div class="card"><div class="card-title">⚡ Match Awards & Superlatives</div>
         <div class="grid-2">
