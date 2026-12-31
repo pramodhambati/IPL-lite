@@ -5,6 +5,7 @@ const ASSETS = [
   './data.js',
   './app.js',
   './formats.js',
+  './experts.js',
   './manifest.json',
   './icon.svg'
 ];
