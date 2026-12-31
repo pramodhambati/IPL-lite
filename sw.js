@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ipl-lite-pro-v5.2';
+const CACHE_NAME = 'ipl-lite-pro-v5.2.1';
 const ASSETS = [
   './',
   './index.html',
