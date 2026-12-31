@@ -1,4 +1,4 @@
-/* IPL Lite Pro v5.2 — Multi-Format Schedule Engine, Season 1 (70-Match) Migration & Season Manager */
+/* IPL Lite Pro v5.2 — Multi-Format Schedule Engine, Season 1 (70-Match) Migration, Season Manager & Stats Columns */
 const S1_GROUP_A = ['MI', 'PBKS', 'LSG', 'RR', 'CSK'];
 const S1_GROUP_B = ['GT', 'DC', 'SRH', 'RCB', 'KKR'];
 
@@ -116,7 +116,7 @@ function buildMatchesFromRounds(seasonId, rounds) {
   return matches;
 }
 
-function generateSchedule(seasonId, opts = null) {
+generateSchedule = function(seasonId, opts = null) {
   if (!opts && seasonId === 's1') {
     const r1_9 = [];
     for (let r = 0; r < 9; r++) r1_9.push(ROUNDS_1_9.slice(r * 5, r * 5 + 5).map(p => [...p]));
@@ -147,11 +147,11 @@ function generateSchedule(seasonId, opts = null) {
   }
   rounds = placeOpeningMatchFirst(rounds, cfg.openT1, cfg.openT2);
   return buildMatchesFromRounds(seasonId, rounds);
-}
+};
 
-/* Migrate existing Season 1 (90 -> 70 matches) while preserving Matches 1-45 (incl. completed Matches 1-8) */
+/* Migrate existing Season 1 (90 -> 70 matches) while preserving Matches 1-45 (incl. Matches 1-8) */
 const _origPatchStateV5 = patchStateV5;
-function patchStateV5(st) {
+patchStateV5 = function(st) {
   _origPatchStateV5(st);
   const s1 = st.seasons && st.seasons[0];
   if (s1 && !s1.migrated70) {
@@ -182,10 +182,10 @@ function patchStateV5(st) {
     if (!s.format) { s.format = s.matches.length === 70 ? 'basic_ipl' : 'mega_drr'; }
     if (!s.formatName) { s.formatName = (SEASON_FORMATS[s.format] && SEASON_FORMATS[s.format].name) || 'IPL League'; }
   });
-}
+};
 
 /* New Season Creator & Season Restart Modal */
-function createNewSeason() {
+createNewSeason = function() {
   const maxNum = Math.max(0, ...state.seasons.map(x => parseInt((x.name.match(/\d+/) || [0])[0], 10) || 0));
   const num = maxNum + 1;
   const prev = state.seasons[state.seasons.length - 1];
@@ -197,7 +197,7 @@ function createNewSeason() {
     groupA: [...S1_GROUP_A]
   };
   renderNewSeasonModal();
-}
+};
 
 function renderNewSeasonModal() {
   const d = newSeasonDraft;
@@ -337,7 +337,7 @@ function deleteCurrentSeason() {
 }
 
 /* Dynamic Match Count & Rounds in Playoffs, Home, Schedule & Backup */
-function generatePlayoffs() {
+generatePlayoffs = function() {
   sfxClick(); const s = getSeason(), pt = computePointsTable(s);
   const totalLeague = s.matches.length;
   const done = s.matches.filter(m => m.status === 'completed').length;
@@ -349,9 +349,9 @@ function generatePlayoffs() {
     { id: `${s.id}_el`, num: totalLeague + 2, round: maxR + 1, stage: 'Eliminator', t1: pt[2].id, t2: pt[3].id, status: 'upcoming', resultText: '', winner: null, innings: [] }
   ];
   saveState(); render();
-}
+};
 
-function advancePlayoffsIfNeeded(m) {
+advancePlayoffsIfNeeded = function(m) {
   const s = getSeason(); if (!s.playoffs || !s.playoffs.length) return;
   const totalLeague = s.matches.length;
   const maxR = Math.max(1, ...s.matches.map(x => x.round || 1));
@@ -366,9 +366,9 @@ function advancePlayoffsIfNeeded(m) {
     s.playoffs.push({ id: `${s.id}_fin`, num: totalLeague + 4, round: maxR + 2, stage: 'Final', t1: q1.winner, t2: q2Now.winner, status: 'upcoming', resultText: '', winner: null, innings: [] });
   }
   if (m.stage === 'Final' && m.winner) { s.champion = m.winner; setTimeout(() => showTrophyCeremony(s), 600); }
-}
+};
 
-function renderHome(el) {
+renderHome = function(el) {
   document.getElementById('headerTitle').textContent = 'IPL Lite Pro v5.2';
   const s = getSeason(), totalM = s.matches.length, done = s.matches.filter(m => m.status === 'completed').length;
   const allM = [...s.matches, ...(s.playoffs || [])];
@@ -396,9 +396,9 @@ function renderHome(el) {
       </div>
     </div>
   `;
-}
+};
 
-function renderMatches(el) {
+renderMatches = function(el) {
   const s = getSeason();
   document.getElementById('headerTitle').textContent = `${s.formatName || 'Schedule'} (${s.matches.length})`;
   const maxR = Math.max(1, ...s.matches.map(m => m.round || 1));
@@ -436,9 +436,9 @@ function renderMatches(el) {
       </div>`;
     }).join('')}
   `;
-}
+};
 
-function renderBackup(el) {
+renderBackup = function(el) {
   const s = getSeason();
   document.getElementById('headerTitle').textContent = 'Backup & Settings';
   el.innerHTML = `
@@ -459,10 +459,11 @@ function renderBackup(el) {
       </div>
     </div>
   `;
-}
+};
+
 /* Smart Context-Aware Stats Table (Conceded Runs on Bowling, Best Score on Batting) */
 const _origRenderStats = renderStats;
-function renderStats(el) {
+renderStats = function(el) {
   if (uiFilter.statsView !== 'players') { _origRenderStats(el); return; }
   document.getElementById('headerTitle').textContent = 'Stats, Records & Trophies';
   const scope = uiFilter.statsScope, cat = uiFilter.statsCat;
@@ -522,7 +523,7 @@ function renderStats(el) {
     <div class="form-group"><input placeholder="Search player or team..." value="${uiFilter.statsSearch}" oninput="uiFilter.statsSearch=this.value;render()"></div>
     <div class="card"><table><thead><tr><th>#</th><th>Player</th><th class="num">M</th><th class="num">RUNS</th><th class="num">${col5Hdr}</th><th class="num">${col6Hdr}</th></tr></thead><tbody>${rows}</tbody></table></div>
   `;
-}
+};
 
 // Run migration immediately on load and refresh UI
 patchStateV5(state);
